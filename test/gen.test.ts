@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -32,7 +33,7 @@ it('writes every iOS icon at its resolved pixel size', async () => {
   }
 });
 
-it('stores the correct 1x and 2x PNG sizes in each ICNS entry', async () => {
+it('stores the correct 1x and 2x image formats and sizes in each ICNS entry', async () => {
   const outFile = join(temp, 'mac/Icon.icns');
   await genMacIcon(source, outFile);
   const data = await readFile(outFile);
@@ -58,13 +59,49 @@ it('stores the correct 1x and 2x PNG sizes in each ICNS entry', async () => {
     expect(length).toBeGreaterThan(8);
     expect(offset + length).toBeLessThanOrEqual(data.length);
     const size = expected.get(type);
-    expect(size, `Unknown or duplicate ICNS entry: ${type}`).toBeDefined();
-    await expectPng(data.subarray(offset + 8, offset + length), size!);
+    if (!size) throw new Error(`Unknown or duplicate ICNS entry: ${type}`);
+    const image = data.subarray(offset + 8, offset + length);
+    if (type === 'ic04' || type === 'ic05') {
+      expect(image.toString('ascii', 0, 4)).toBe('ARGB');
+      // The red fixture has opaque alpha and red planes, then zero green and blue.
+      let pos = 4;
+      for (const value of [255, 255, 0, 0]) {
+        for (let pixel = 0; pixel < size * size; pixel += 128) {
+          expect(image[pos++]).toBe(127);
+          expect(image.subarray(pos, pos + 128)).toEqual(Buffer.alloc(128, value));
+          pos += 128;
+        }
+      }
+    } else {
+      await expectPng(image, size);
+    }
     expected.delete(type);
     offset += length;
   }
   expect(expected.size).toBe(0);
 });
+
+it.runIf(process.platform === 'darwin')(
+  'round-trips the small ICNS icons through iconutil',
+  async () => {
+    const input = join(temp, 'rgb.png');
+    const output = join(temp, 'rgb.icns');
+    const iconset = join(temp, 'rgb.iconset');
+    await sharp({
+      create: { width: 1024, height: 1024, channels: 3, background: '#2458ac' },
+    })
+      .png()
+      .toFile(input);
+    await genMacIcon(input, output);
+    execFileSync('/usr/bin/iconutil', ['-c', 'iconset', output, '-o', iconset]);
+    for (const size of [16, 32]) {
+      const file = join(iconset, `icon_${size}x${size}.png`);
+      const actual = await sharp(file).ensureAlpha().raw().toBuffer();
+      const expected = await sharp(input).resize(size, size).ensureAlpha().raw().toBuffer();
+      expect(actual.equals(expected)).toBe(true);
+    }
+  },
+);
 
 it('writes a contiguous ICO directory with the correct sizes and offsets', async () => {
   const outFile = join(temp, 'win/game.ico');

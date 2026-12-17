@@ -1,56 +1,55 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import sharp from 'sharp';
 import { IOS_OUTPUT, MAC_OUTPUT, WIN_OUTPUT, resolveOutputs, type IconOutputs } from '../layout.js';
 import type { GeneratedIcons, GenerateIconsOptions, IconSource } from '../types.js';
-import { createPngRenderer, readSource } from '../utils/image.js';
+import { readSource, renderIcons } from '../utils/image.js';
 import { writeIosIcons } from './ios.js';
 import { createIcns, validateMacSource } from './mac.js';
 import { createIco } from './win.js';
 
-/**
- * Generate icons in the Cocos project layout and return the files written.
- * @example await generateIcons('logo.png', { outDir: './game', platforms: ['ios', 'win'] })
- */
-export async function generateIcons(
-  source: IconSource,
-  options: GenerateIconsOptions = {},
-): Promise<GeneratedIcons> {
-  return writeIcons(source, resolveOutputs(options));
-}
+const encoders = { mac: createIcns, win: createIco };
 
-async function writeIcon(path: string, data: Buffer): Promise<string> {
-  await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, data);
-  return path;
-}
-
-async function writeIcons(
-  input: IconSource,
-  { ios, mac, win }: IconOutputs,
-): Promise<GeneratedIcons> {
+async function generate(input: IconSource, targets: IconOutputs): Promise<GeneratedIcons> {
   const source = await readSource(input);
-  // Check the most restrictive platform before writing any files.
-  if (mac !== undefined) await validateMacSource(source);
+  if (targets.mac !== undefined) await validateMacSource(source);
 
   const files: GeneratedIcons = {};
-  if (ios !== undefined) files.ios = await writeIosIcons(source, ios);
-  if (mac !== undefined || win !== undefined) {
-    const render = createPngRenderer((size) => sharp(source).resize(size, size));
-    if (mac !== undefined) files.mac = await writeIcon(mac, await createIcns(render));
-    if (win !== undefined) files.win = await writeIcon(win, await createIco(render));
+  if (targets.ios !== undefined) files.ios = await writeIosIcons(source, targets.ios);
+
+  // Desktop formats share cropped PNGs. Finish encoding before updating either file.
+  const render = renderIcons(source, 'cover');
+  const icons = await Promise.all(
+    (['mac', 'win'] as const).map(async (platform) => {
+      const path = targets[platform];
+      if (path === undefined) return;
+      return { platform, path, data: await encoders[platform](render) };
+    }),
+  );
+  for (const icon of icons) {
+    if (!icon) continue;
+    await mkdir(dirname(icon.path), { recursive: true });
+    await writeFile(icon.path, icon.data);
+    files[icon.platform] = icon.path;
   }
   return files;
 }
 
+/** Generate the selected icons and return their absolute paths in the Cocos project. */
+export async function generateIcons(
+  source: IconSource,
+  options: GenerateIconsOptions = {},
+): Promise<GeneratedIcons> {
+  return generate(source, resolveOutputs(options));
+}
+
 export async function genIosIcons(source: IconSource, outDir = IOS_OUTPUT): Promise<void> {
-  await writeIcons(source, { ios: outDir });
+  await generate(source, { ios: outDir });
 }
 
 export async function genMacIcon(source: IconSource, outFile = MAC_OUTPUT): Promise<void> {
-  await writeIcons(source, { mac: outFile });
+  await generate(source, { mac: outFile });
 }
 
 export async function genWinIcon(source: IconSource, outFile = WIN_OUTPUT): Promise<void> {
-  await writeIcons(source, { win: outFile });
+  await generate(source, { win: outFile });
 }

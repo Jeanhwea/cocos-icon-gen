@@ -1,67 +1,38 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import sharp from 'sharp';
 import type { IconInfo } from '../types.js';
-import { createPngRenderer } from '../utils/image.js';
-
-/** iOS icon filenames — order matches the Python original */
-export const IOS_ICON_NAMES: string[] = [
-  'Icon-29.png',
-  'Icon-76@2x.png',
-  'Icon-40@2x.png',
-  'Icon-40@3x.png',
-  'Icon-50@2x.png',
-  'Icon-83.5@2x.png',
-  'Icon-60@3x.png',
-  'Icon-29@2x.png',
-  'Icon-76.png',
-  'Icon-72.png',
-  'Icon-72@2x.png',
-  'Icon-29@3x.png',
-  'Icon-60@2x.png',
-  'Icon-20@3x.png',
-  'Icon-57.png',
-  'Icon-40.png',
-  'Icon-50.png',
-  'Icon-20@2x.png',
-  'Icon-20.png',
-  'Icon-57@2x.png',
-];
-
-/**
- * Parse icon pixel size from filename.
- * Matches the Python original's regex logic:
- *   Icon-83.5@2x.png → base=83.5 scale=2 → 167
- */
-export function parseIconSize(filename: string): number {
-  const match = filename.match(/Icon-([\d.]+)(?:@(\d)x)?\.png$/);
-  if (!match) {
-    throw new Error(`Cannot parse icon size from ${filename}`);
-  }
-  const baseSize = Number.parseFloat(match[1]);
-  const scale = match[2] ? Number.parseInt(match[2], 10) : 1;
-  return Math.round(baseSize * scale);
-}
-
-/** Pre-computed IconInfo list (for backward compat / introspection) */
-export const IOS_ICONS: IconInfo[] = IOS_ICON_NAMES.map((name) => ({
-  filename: name,
-  size: parseIconSize(name),
-}));
+import { renderIcons } from '../utils/image.js';
 
 export { IOS_OUTPUT } from '../layout.js';
 
+// Order is observable both in the returned paths and in CLI output.
+const variants = [
+  '29', '76@2x', '40@2x', '40@3x', '50@2x',
+  '83.5@2x', '60@3x', '29@2x', '76', '72',
+  '72@2x', '29@3x', '60@2x', '20@3x', '57',
+  '40', '50', '20@2x', '20', '57@2x',
+];
+
+export const IOS_ICON_NAMES = variants.map((variant) => `Icon-${variant}.png`);
+
+/** Convert a point size and scale to pixels, e.g. Icon-83.5@2x.png gives 167. */
+export function parseIconSize(filename: string): number {
+  const match = /Icon-([\d.]+)(?:@(\d)x)?\.png$/.exec(filename);
+  if (!match) throw new Error(`Cannot parse icon size from ${filename}`);
+  const [, points, scale = '1'] = match;
+  return Math.round(Number.parseFloat(points) * Number(scale));
+}
+
+export const IOS_ICONS: IconInfo[] = IOS_ICON_NAMES.map((filename) => ({
+  filename,
+  size: parseIconSize(filename),
+}));
+
 export async function writeIosIcons(source: Uint8Array, outDir: string): Promise<string[]> {
-  const render = createPngRenderer((size) =>
-    sharp(source).ensureAlpha().resize(size, size, { fit: 'fill' }),
-  );
-  const images = await Promise.all(
-    IOS_ICONS.map(async ({ filename, size }) => ({
-      path: join(outDir, filename),
-      data: await render(size),
-    })),
-  );
+  const render = renderIcons(source, 'fill');
+  const paths = IOS_ICONS.map(({ filename }) => join(outDir, filename));
+  const images = await Promise.all(IOS_ICONS.map(({ size }) => render(size)));
   await mkdir(outDir, { recursive: true });
-  for (const { path, data } of images) await writeFile(path, data);
-  return images.map(({ path }) => path);
+  for (const [i, path] of paths.entries()) await writeFile(path, images[i]);
+  return paths;
 }

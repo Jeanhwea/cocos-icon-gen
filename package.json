@@ -26,8 +26,7 @@
     "format": "prettier --check ."
   },
   "dependencies": {
-    "sharp": "^0.33.5",
-    "png-to-ico": "^2.1.5"
+    "sharp": "^0.33.5"
   },
   "devDependencies": {
     "@types/node": "^22.14.0",

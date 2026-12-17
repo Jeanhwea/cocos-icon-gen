@@ -1,15 +1,13 @@
 #!/usr/bin/env node
+import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { genIosIcons, genMacIcon, genWinIcon } from './generators/index.js';
-import { APP_NAME, APP_VERSION } from './version.js';
+import { generateIcons } from './generators/index.js';
+import { APP_DESCRIPTION, APP_NAME, APP_VERSION } from './version.js';
 import { IOS_OUTPUT } from './generators/ios.js';
 import { MAC_OUTPUT } from './generators/mac.js';
 import { WIN_OUTPUT } from './generators/win.js';
 
-const APP_DESCRIPTION = 'Generate app icons for Cocos projects';
-
 function printUsage(): void {
-  // eslint-disable-next-line no-console
   console.error(`Usage: ${APP_NAME} <source-image> [output-dir]
 ${APP_DESCRIPTION}
 
@@ -33,7 +31,6 @@ Version: v${APP_VERSION}`);
 
 async function main(): Promise<void> {
   const { positionals, values } = parseArgs({
-    args: process.argv.slice(2),
     allowPositionals: true,
     options: {
       help: { type: 'boolean', short: 'h' },
@@ -46,50 +43,32 @@ async function main(): Promise<void> {
 
   if (values.help) {
     printUsage();
-    process.exit(0);
+    return;
   }
 
   if (values.version) {
-    // eslint-disable-next-line no-console
     console.log(`v${APP_VERSION}`);
-    process.exit(0);
+    return;
   }
 
   if (positionals.length < 1) {
     printUsage();
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
 
-  const source = positionals[0];
-  const outDir = positionals[1] ?? '.';
-
-  // Determine which platforms to generate
-  const hasPlatformFlag = values.ios || values.mac || values.win;
-  const genIos = hasPlatformFlag ? !!values.ios : true;
-  const genMac = hasPlatformFlag ? !!values.mac : true;
-  const genWin = hasPlatformFlag ? !!values.win : true;
-
-  // eslint-disable-next-line no-console
+  const [source, outDir = '.'] = positionals;
+  const all = !values.ios && !values.mac && !values.win;
   console.log(`Current Version: v${APP_VERSION}`);
-
-  try {
-    if (genIos) {
-      await genIosIcons(source, `${outDir}/${IOS_OUTPUT}`);
-    }
-    if (genMac) {
-      await genMacIcon(source, `${outDir}/${MAC_OUTPUT}`);
-    }
-    if (genWin) {
-      await genWinIcon(source, `${outDir}/${WIN_OUTPUT}`);
-    }
-  } catch (err) {
-    // eslint-disable-next-line no-console
-    console.error(err instanceof Error ? err.message : String(err));
-    process.exit(1);
-  }
-
-  // eslint-disable-next-line no-console
+  await generateIcons(source, {
+    ios: all || values.ios ? join(outDir, IOS_OUTPUT) : undefined,
+    mac: all || values.mac ? join(outDir, MAC_OUTPUT) : undefined,
+    win: all || values.win ? join(outDir, WIN_OUTPUT) : undefined,
+  });
   console.log('Icons generated successfully!');
 }
 
-main();
+main().catch((error) => {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exitCode = 1;
+});

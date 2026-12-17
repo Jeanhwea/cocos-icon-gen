@@ -1,8 +1,8 @@
-import { existsSync } from 'node:fs';
-import { mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import sharp from 'sharp';
 import type { IconInfo } from '../types.js';
-import { resizeImage } from '../utils/image.js';
+import { createPngRenderer } from '../utils/image.js';
 
 /** iOS icon filenames — order matches the Python original */
 export const IOS_ICON_NAMES: string[] = [
@@ -51,17 +51,14 @@ export const IOS_ICONS: IconInfo[] = IOS_ICON_NAMES.map((name) => ({
 
 export const IOS_OUTPUT = 'proj.ios_mac/ios/Images.xcassets/AppIcon.appiconset';
 
-export async function genIosIcons(sourcePath: string, outDir: string = IOS_OUTPUT): Promise<void> {
-  if (!existsSync(sourcePath)) {
-    throw new Error(`Source image not found: ${sourcePath}`);
-  }
-  mkdirSync(outDir, { recursive: true });
-  for (const iconName of IOS_ICON_NAMES) {
-    const size = parseIconSize(iconName);
-    const outPath = `${outDir}/${iconName}`;
-    mkdirSync(dirname(outPath), { recursive: true });
-    await resizeImage(sourcePath, outPath, size);
-    // eslint-disable-next-line no-console
-    console.log(`Generated: ${iconName} (${size}x${size})`);
+export async function writeIosIcons(source: Buffer, outDir: string): Promise<void> {
+  const render = createPngRenderer((size) =>
+    sharp(source).ensureAlpha().resize(size, size, { fit: 'fill' }),
+  );
+  const images = await Promise.all(IOS_ICONS.map(({ size }) => render(size)));
+  await mkdir(outDir, { recursive: true });
+  for (const [index, { filename, size }] of IOS_ICONS.entries()) {
+    await writeFile(join(outDir, filename), images[index]);
+    console.log(`Generated: ${filename} (${size}x${size})`);
   }
 }

@@ -1,28 +1,28 @@
 import type { RenderPng } from '../utils/image.js';
 
-export const WIN_OUTPUT = 'proj.win32/res/game.ico';
+export { WIN_OUTPUT } from '../layout.js';
 
-const ICO_SIZES = [16, 32, 48, 64, 128, 256];
-const HEADER_SIZE = 6;
-const ENTRY_SIZE = 16;
+const sizes = [16, 32, 48, 64, 128, 256];
+const HEADER_BYTES = 6;
+const ENTRY_BYTES = 16;
 
 export async function createIco(render: RenderPng): Promise<Buffer> {
-  const images = await Promise.all(ICO_SIZES.map(render));
-  const header = Buffer.alloc(HEADER_SIZE + images.length * ENTRY_SIZE);
-  header.writeUInt16LE(1, 2); // ICO
-  header.writeUInt16LE(images.length, 4);
+  const images = await Promise.all(sizes.map(render));
+  const dataStart = HEADER_BYTES + ENTRY_BYTES * images.length;
+  const file = Buffer.alloc(images.reduce((n, png) => n + png.length, dataStart));
+  file.writeUInt16LE(1, 2); // Icon, reserved fields remain zero.
+  file.writeUInt16LE(images.length, 4);
 
-  let offset = header.length;
+  let offset = dataStart;
   for (const [index, png] of images.entries()) {
-    const entry = HEADER_SIZE + index * ENTRY_SIZE;
-    const size = ICO_SIZES[index] === 256 ? 0 : ICO_SIZES[index];
-    header.writeUInt8(size, entry);
-    header.writeUInt8(size, entry + 1);
-    header.writeUInt16LE(1, entry + 4); // color planes
-    header.writeUInt16LE(32, entry + 6); // bits per pixel
-    header.writeUInt32LE(png.length, entry + 8);
-    header.writeUInt32LE(offset, entry + 12);
-    offset += png.length;
+    const entry = HEADER_BYTES + index * ENTRY_BYTES;
+    const dimension = sizes[index] === 256 ? 0 : sizes[index];
+    file[entry] = file[entry + 1] = dimension;
+    file.writeUInt16LE(1, entry + 4); // Planes
+    file.writeUInt16LE(32, entry + 6); // Bits per pixel
+    file.writeUInt32LE(png.length, entry + 8);
+    file.writeUInt32LE(offset, entry + 12);
+    offset += png.copy(file, offset);
   }
-  return Buffer.concat([header, ...images]);
+  return file;
 }

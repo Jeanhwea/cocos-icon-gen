@@ -32,6 +32,7 @@
     "prepack": "pnpm run build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:package": "pnpm pack --out temp/cocos-icon-gen.tgz && node test/package.mjs",
     "format": "prettier --write ."
   },
   "dependencies": {

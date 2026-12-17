@@ -1,33 +1,37 @@
 import { readFile } from 'node:fs/promises';
-import type { Sharp } from 'sharp';
+import sharp, { type Sharp } from 'sharp';
 import type { IconSource } from '../types.js';
 
 export async function readSource(source: IconSource): Promise<Uint8Array> {
-  if (source instanceof Uint8Array && source.byteLength > 0) return source;
-  if (typeof source !== 'string' || !source) {
-    throw new TypeError('Expected an image path or non-empty image bytes');
-  }
-  try {
-    return await readFile(source);
-  } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
-      throw new Error(`Source image not found: ${source}`, { cause: error });
+  if (typeof source === 'string' && source.length > 0) {
+    try {
+      return await readFile(source);
+    } catch (cause) {
+      if ((cause as NodeJS.ErrnoException).code !== 'ENOENT') throw cause;
+      throw new Error(`Source image not found: ${source}`, { cause });
     }
-    throw error;
   }
+  if (source instanceof Uint8Array && source.byteLength) return source;
+  throw new TypeError('Expected an image path or non-empty image bytes');
 }
 
 export type RenderPng = (size: number) => Promise<Buffer>;
 
-// Cache the pending render too, so concurrent requests for the same size share one resize.
+// Cache promises, including in-flight work. A renderer belongs to one source and fit.
 export function createPngRenderer(resize: (size: number) => Sharp): RenderPng {
-  const cache = new Map<number, Promise<Buffer>>();
+  const images = new Map<number, Promise<Buffer>>();
   return (size) => {
-    let png = cache.get(size);
-    if (!png) {
-      png = resize(size).png().toBuffer();
-      cache.set(size, png);
-    }
-    return png;
+    const cached = images.get(size);
+    if (cached) return cached;
+    const pending = resize(size).png().toBuffer();
+    images.set(size, pending);
+    return pending;
   };
+}
+
+export function renderIcons(source: Uint8Array, fit: 'fill' | 'cover'): RenderPng {
+  return createPngRenderer((size) => {
+    const image = sharp(source).resize(size, size, { fit });
+    return fit === 'fill' ? image.ensureAlpha() : image;
+  });
 }

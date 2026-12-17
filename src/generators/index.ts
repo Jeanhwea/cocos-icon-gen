@@ -1,15 +1,12 @@
 import { mkdir, writeFile } from 'node:fs/promises';
-import { dirname, resolve } from 'node:path';
+import { dirname } from 'node:path';
 import sharp from 'sharp';
-import { PLATFORMS } from '../types.js';
-import type { GeneratedIcons, GenerateIconsOptions, IconPlatform, IconSource } from '../types.js';
+import { IOS_OUTPUT, MAC_OUTPUT, WIN_OUTPUT, resolveOutputs, type IconOutputs } from '../layout.js';
+import type { GeneratedIcons, GenerateIconsOptions, IconSource } from '../types.js';
 import { createPngRenderer, readSource } from '../utils/image.js';
-import { IOS_OUTPUT, writeIosIcons } from './ios.js';
-import { MAC_OUTPUT, createIcns, validateMacSource } from './mac.js';
-import { WIN_OUTPUT, createIco } from './win.js';
-
-const layout = { ios: IOS_OUTPUT, mac: MAC_OUTPUT, win: WIN_OUTPUT };
-type IconOutputs = Partial<Record<IconPlatform, string>>;
+import { writeIosIcons } from './ios.js';
+import { createIcns, validateMacSource } from './mac.js';
+import { createIco } from './win.js';
 
 /**
  * Generate icons in the Cocos project layout and return the files written.
@@ -19,23 +16,7 @@ export async function generateIcons(
   source: IconSource,
   options: GenerateIconsOptions = {},
 ): Promise<GeneratedIcons> {
-  if (!options || typeof options !== 'object' || Array.isArray(options)) {
-    throw new TypeError('Expected an options object with outDir and/or platforms');
-  }
-  const { outDir = '.', platforms = PLATFORMS } = options;
-  if (typeof outDir !== 'string' || !outDir) throw new TypeError('Expected a non-empty outDir');
-  if (!Array.isArray(platforms) || !platforms.length) {
-    throw new TypeError('Expected a non-empty array of platforms');
-  }
-
-  const outputs: IconOutputs = {};
-  for (const platform of new Set<IconPlatform>(platforms)) {
-    if (!PLATFORMS.includes(platform)) {
-      throw new RangeError(`Unknown platform: ${platform}. Expected ${PLATFORMS.join(', ')}`);
-    }
-    outputs[platform] = resolve(outDir, layout[platform]);
-  }
-  return writeIcons(source, outputs);
+  return writeIcons(source, resolveOutputs(options));
 }
 
 async function writeIcon(path: string, data: Buffer): Promise<string> {

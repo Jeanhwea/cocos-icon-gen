@@ -72,3 +72,13 @@ it('rejects invalid image data without creating output files', async () => {
   await expect(generateIcons(Buffer.from('not an image'), { outDir })).rejects.toThrow();
   expect(existsSync(outDir)).toBe(false);
 });
+
+it('rejects misspelled options instead of writing to the default layout', async () => {
+  const options = { outDir: join(temp, 'invalid'), platform: 'win' };
+  await expect(generateIcons(source, options)).rejects.toThrow('Unknown option: platform');
+  expect(existsSync(options.outDir)).toBe(false);
+});
+
+it('rejects an empty output directory', async () => {
+  await expect(generateIcons(source, { outDir: '' })).rejects.toThrow(/non-empty outDir/);
+});

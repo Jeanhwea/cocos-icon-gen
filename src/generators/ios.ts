@@ -49,7 +49,7 @@ export const IOS_ICONS: IconInfo[] = IOS_ICON_NAMES.map((name) => ({
   size: parseIconSize(name),
 }));
 
-export const IOS_OUTPUT = 'proj.ios_mac/ios/Images.xcassets/AppIcon.appiconset';
+export { IOS_OUTPUT } from '../layout.js';
 
 export async function writeIosIcons(source: Uint8Array, outDir: string): Promise<string[]> {
   const render = createPngRenderer((size) =>

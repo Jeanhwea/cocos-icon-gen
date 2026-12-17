@@ -1,106 +1,112 @@
-import { describe, expect, it, beforeAll, afterAll } from 'vitest';
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync } from 'node:fs';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import sharp from 'sharp';
-import { genIosIcons, genMacIcon, genWinIcon } from '../src/generators/index';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import { genIosIcons, genMacIcon, genWinIcon, IOS_ICONS, IOS_ICON_NAMES } from '../src/index.js';
+import { generateIcons } from '../src/generators/index.js';
 
-const TMP = resolve('test/.temp-gen');
-const SOURCE_SRC = resolve('test/fixtures/source.png');
-const MISSING_SRC = resolve('test/fixtures/nonexistent.png');
+const source = resolve('test/fixtures/source.png');
+let temp: string;
 
 beforeAll(async () => {
-  mkdirSync(resolve('test/fixtures'), { recursive: true });
-  if (!existsSync(SOURCE_SRC)) {
-    await sharp({
-      create: {
-        width: 1024,
-        height: 1024,
-        channels: 4,
-        background: { r: 255, g: 0, b: 0, alpha: 1 },
-      },
-    })
-      .png()
-      .toFile(SOURCE_SRC);
+  temp = await mkdtemp(join(tmpdir(), 'cocos-icon-gen-'));
+});
+
+afterAll(async () => {
+  await rm(temp, { recursive: true, force: true });
+});
+
+async function expectPng(input: string | Buffer, size: number) {
+  const metadata = await sharp(input).metadata();
+  expect(metadata).toMatchObject({ format: 'png', width: size, height: size });
+}
+
+it('writes every iOS icon at its resolved pixel size', async () => {
+  const outDir = join(temp, 'ios');
+  await genIosIcons(source, outDir);
+  expect((await readdir(outDir)).sort()).toEqual([...IOS_ICON_NAMES].sort());
+  for (const { filename, size } of IOS_ICONS) {
+    await expectPng(join(outDir, filename), size);
   }
 });
 
-afterAll(() => {
-  rmSync(TMP, { recursive: true, force: true });
+it('stores the correct 1x and 2x PNG sizes in each ICNS entry', async () => {
+  const outFile = join(temp, 'mac/Icon.icns');
+  await genMacIcon(source, outFile);
+  const data = await readFile(outFile);
+  expect(data.toString('ascii', 0, 4)).toBe('icns');
+  expect(data.readUInt32BE(4)).toBe(data.length);
+
+  const expected = new Map([
+    ['ic04', 16],
+    ['ic05', 32],
+    ['ic07', 128],
+    ['ic08', 256],
+    ['ic09', 512],
+    ['ic11', 32],
+    ['ic12', 64],
+    ['ic13', 256],
+    ['ic14', 512],
+    ['ic10', 1024],
+  ]);
+  let offset = 8;
+  while (offset < data.length) {
+    const type = data.toString('ascii', offset, offset + 4);
+    const length = data.readUInt32BE(offset + 4);
+    expect(length).toBeGreaterThan(8);
+    expect(offset + length).toBeLessThanOrEqual(data.length);
+    const size = expected.get(type);
+    expect(size, `Unknown or duplicate ICNS entry: ${type}`).toBeDefined();
+    await expectPng(data.subarray(offset + 8, offset + length), size!);
+    expected.delete(type);
+    offset += length;
+  }
+  expect(expected.size).toBe(0);
 });
 
-describe('genIosIcons', () => {
-  const outDir = resolve(TMP, 'ios');
+it('writes a contiguous ICO directory with the correct sizes and offsets', async () => {
+  const outFile = join(temp, 'win/game.ico');
+  await genWinIcon(source, outFile);
+  const data = await readFile(outFile);
+  const sizes = [16, 32, 48, 64, 128, 256];
+  expect(data.readUInt16LE(0)).toBe(0);
+  expect(data.readUInt16LE(2)).toBe(1);
+  expect(data.readUInt16LE(4)).toBe(sizes.length);
 
-  it('generates all iOS png icon files (matching Python original order)', async () => {
-    await genIosIcons(SOURCE_SRC, outDir);
-    const files = [
-      'Icon-20.png',
-      'Icon-20@2x.png',
-      'Icon-20@3x.png',
-      'Icon-29.png',
-      'Icon-29@2x.png',
-      'Icon-29@3x.png',
-      'Icon-40.png',
-      'Icon-40@2x.png',
-      'Icon-40@3x.png',
-      'Icon-50.png',
-      'Icon-50@2x.png',
-      'Icon-57.png',
-      'Icon-57@2x.png',
-      'Icon-60@2x.png',
-      'Icon-60@3x.png',
-      'Icon-72.png',
-      'Icon-72@2x.png',
-      'Icon-76.png',
-      'Icon-76@2x.png',
-      'Icon-83.5@2x.png',
-    ];
-    for (const f of files) {
-      const fp = resolve(outDir, f);
-      expect(existsSync(fp), `missing ${f}`).toBe(true);
-      expect(fp, `path mismatch: ${fp}`).toMatch(/Icon-[\d.]+@?\d*x?\.png$/);
-      const meta = await sharp(fp).metadata();
-      expect(meta.width).toBeGreaterThan(0);
-      expect(meta.height).toBeGreaterThan(0);
-    }
-  });
-
-  it('throws when source image does not exist', async () => {
-    await expect(genIosIcons(MISSING_SRC, outDir)).rejects.toThrow(/Source image not found/);
-  });
+  let offset = 6 + sizes.length * 16;
+  for (const [index, size] of sizes.entries()) {
+    const entry = 6 + index * 16;
+    expect(data[entry] || 256).toBe(size);
+    expect(data[entry + 1] || 256).toBe(size);
+    expect(data.readUInt16LE(entry + 4)).toBe(1);
+    expect(data.readUInt16LE(entry + 6)).toBe(32);
+    const length = data.readUInt32LE(entry + 8);
+    expect(data.readUInt32LE(entry + 12)).toBe(offset);
+    await expectPng(data.subarray(offset, offset + length), size);
+    offset += length;
+  }
+  expect(offset).toBe(data.length);
 });
 
-describe('genMacIcon', () => {
-  const outFile = resolve(TMP, 'mac/Icon.icns');
-
-  it('generates macOS icon as ICNS output', async () => {
-    await genMacIcon(SOURCE_SRC, outFile);
-    expect(outFile, `mac icns path mismatch: ${outFile}`).toMatch(/Icon\.icns$/);
-    expect(existsSync(outFile)).toBe(true);
-    const buffer = readFileSync(outFile);
-    // Validate ICNS magic bytes
-    expect(buffer.slice(0, 4).toString()).toBe('icns');
-    const totalSize = buffer.readUInt32BE(4);
-    expect(totalSize).toBeGreaterThan(512);
-  });
-
-  it('throws when source image does not exist', async () => {
-    await expect(genMacIcon(MISSING_SRC, outFile)).rejects.toThrow(/Source image not found/);
-  });
+it.each([genIosIcons, genMacIcon, genWinIcon])('%s reports a missing source', async (generate) => {
+  const missing = join(temp, 'nonexistent.png');
+  await expect(generate(missing, join(temp, 'unused'))).rejects.toThrow(
+    `Source image not found: ${missing}`,
+  );
 });
 
-describe('genWinIcon', () => {
-  const outFile = resolve(TMP, 'win/game.ico');
-
-  it('generates Windows icon as ICO output', async () => {
-    await genWinIcon(SOURCE_SRC, outFile);
-    expect(existsSync(outFile)).toBe(true);
-    const meta = await sharp(readFileSync(outFile).subarray(102)).metadata();
-    // First PNG in the ICO should be 16x16
-    expect(meta.width).toBe(16);
-    expect(meta.height).toBe(16);
-  });
-  it('throws when source image does not exist', async () => {
-    await expect(genWinIcon(MISSING_SRC, outFile)).rejects.toThrow(/Source image not found/);
-  });
+it('checks the macOS minimum size before writing any requested icons', async () => {
+  const small = join(temp, 'small.png');
+  await sharp(source).resize(1024, 512).png().toFile(small);
+  const root = join(temp, 'invalid');
+  await expect(
+    generateIcons(small, {
+      ios: join(root, 'ios'),
+      mac: join(root, 'Icon.icns'),
+      win: join(root, 'game.ico'),
+    }),
+  ).rejects.toThrow(/at least 1024x1024/);
+  expect(existsSync(root)).toBe(false);
 });

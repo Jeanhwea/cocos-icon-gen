@@ -11,7 +11,7 @@ Generate iOS, macOS, and Windows app icons for Cocos Creator projects from a sin
 pnpm add -g @jeansoft/cocos-icon-gen
 ```
 
-Or use directly via `npx`:
+To run it directly with `npx`, use
 
 ```bash
 npx @jeansoft/cocos-icon-gen <source-image> [output-dir]
@@ -23,7 +23,7 @@ npx @jeansoft/cocos-icon-gen <source-image> [output-dir]
 cocos-icon-gen <source-image> [output-dir] [options]
 ```
 
-- `<source-image>` — Source image path (PNG, JPEG, WebP, etc.; min 1024×1024 recommended for ICNS)
+- `<source-image>` — Source image path (PNG, JPEG, WebP, etc.)
 - `output-dir` — Output directory (default: current directory `.`)
 - `-h, --help` — Show help
 - `-v, --version` — Show version number
@@ -31,7 +31,9 @@ cocos-icon-gen <source-image> [output-dir] [options]
 - `-m, --mac` — macOS icon only
 - `-w, --win` — Windows icon only
 
-Omitting platform flags generates all three.
+Omitting platform flags generates all three. When macOS is selected, the image must be at least 1024 pixels wide and 1024 pixels tall. The CLI checks this before writing any icons.
+
+For a non-square source, iOS stretches the image to a square. macOS and Windows crop it to a square from the center.
 
 ### Examples
 
@@ -51,24 +53,24 @@ cocos-icon-gen --mac --win icon.png
 
 ### Output Layout
 
-| Platform | Path |
-| -------- | ---- |
-| iOS      | `proj.ios_mac/ios/Images.xcassets/AppIcon.appiconset/` (20 PNGs) |
-| macOS    | `proj.ios_mac/mac/Icon.icns` (ICNS, 12 sizes 16×16 to 1024×1024) |
-| Windows  | `proj.win32/res/game.ico` (multi-ICO: 16, 32, 48, 64, 128, 256) |
+| Platform | Path                                                                    |
+| -------- | ----------------------------------------------------------------------- |
+| iOS      | `proj.ios_mac/ios/Images.xcassets/AppIcon.appiconset/` (20 PNGs)        |
+| macOS    | `proj.ios_mac/mac/Icon.icns` (16, 32, 128, 256 and 512 pt at 1× and 2×) |
+| Windows  | `proj.win32/res/game.ico` (16, 32, 48, 64, 128 and 256 px)              |
 
 ## API
 
 ```ts
 import {
-  genIosIcons,   // (sourcePath, outDir?) => Promise<void>
-  genMacIcon,    // (sourcePath, outFile?) => Promise<void>
-  genWinIcon,    // (sourcePath, outFile?) => Promise<void>
-  IOS_ICONS,     // IconInfo[] — 20 icon definitions
-  IOS_ICON_NAMES,// string[]
-  IOS_OUTPUT,    // 'proj.ios_mac/ios/Images.xcassets/AppIcon.appiconset'
-  MAC_OUTPUT,    // 'proj.ios_mac/mac/Icon.icns'
-  WIN_OUTPUT,    // 'proj.win32/res/game.ico'
+  genIosIcons, // (sourcePath, outDir?) => Promise<void>
+  genMacIcon, // (sourcePath, outFile?) => Promise<void>
+  genWinIcon, // (sourcePath, outFile?) => Promise<void>
+  IOS_ICONS, // IconInfo[] — 20 icon definitions
+  IOS_ICON_NAMES, // string[]
+  IOS_OUTPUT, // 'proj.ios_mac/ios/Images.xcassets/AppIcon.appiconset'
+  MAC_OUTPUT, // 'proj.ios_mac/mac/Icon.icns'
+  WIN_OUTPUT, // 'proj.win32/res/game.ico'
   parseIconSize, // (filename: string) => number
 } from '@jeansoft/cocos-icon-gen';
 
@@ -77,12 +79,12 @@ import type { IconInfo } from '@jeansoft/cocos-icon-gen';
 ```
 
 ```ts
-// Default outputs match Cocos Creator project layout:
-await genIosIcons('icon.png');                     // proj.ios_mac/ios/...
+// Default outputs match the Cocos Creator project layout.
+await genIosIcons('icon.png'); // proj.ios_mac/ios/...
 await genIosIcons('icon.png', 'output/ios');
-await genMacIcon('icon.png');                      // proj.ios_mac/mac/Icon.icns
+await genMacIcon('icon.png'); // proj.ios_mac/mac/Icon.icns
 await genMacIcon('icon.png', 'output/mac/Icon.icns');
-await genWinIcon('icon.png');                      // proj.win32/res/game.ico
+await genWinIcon('icon.png'); // proj.win32/res/game.ico
 await genWinIcon('icon.png', 'output/win/game.ico');
 ```
 

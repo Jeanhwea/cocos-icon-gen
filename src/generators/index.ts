@@ -18,7 +18,10 @@ async function writeIcon(path: string, data: Buffer, format: string): Promise<vo
   console.log(`Generated: ${path} (multi-resolution ${format})`);
 }
 
-export async function generateIcons(sourcePath: string, { ios, mac, win }: IconOutputs): Promise<void> {
+export async function generateIcons(
+  sourcePath: string,
+  { ios, mac, win }: IconOutputs,
+): Promise<void> {
   const source = await readSource(sourcePath);
   // Check the most restrictive platform before writing any files.
   if (mac !== undefined) await validateMacSource(source);

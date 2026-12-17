@@ -12,6 +12,8 @@ import {
   genWinIcon,
   IOS_ICONS,
   IOS_ICON_NAMES,
+  IOS_OUTPUT,
+  WIN_OUTPUT,
 } from '../src/index.js';
 
 const source = resolve('test/fixtures/source.png');
@@ -158,15 +160,16 @@ it('stretches iOS icons with alpha and center-crops desktop icons from the same 
     .png()
     .toBuffer();
   const outDir = join(temp, 'landscape');
-  const files = await generateIcons(input, { outDir, platforms: ['ios', 'win'] });
-  const ios = await sharp(join(outDir, 'proj.ios_mac/ios/Images.xcassets/AppIcon.appiconset/Icon-40.png'))
+  await generateIcons(input, { outDir, platforms: ['ios', 'win'] });
+  const ios = await sharp(join(outDir, IOS_OUTPUT, 'Icon-40.png'))
     .raw()
     .toBuffer({ resolveWithObject: true });
   expect(ios.info.channels).toBe(4);
   expect([...ios.data.subarray(0, 4)]).toEqual([255, 0, 0, 255]);
-  expect([...ios.data.subarray(80, 84)]).toEqual([0, 255, 0, 255]);
+  const center = (ios.info.width / 2) * ios.info.channels;
+  expect([...ios.data.subarray(center, center + 4)]).toEqual([0, 255, 0, 255]);
 
-  const ico = await readFile(files.win!);
+  const ico = await readFile(join(outDir, WIN_OUTPUT));
   const entry = 6 + 2 * 16; // 48 x 48
   const start = ico.readUInt32LE(entry + 12);
   const png = ico.subarray(start, start + ico.readUInt32LE(entry + 8));

@@ -5,10 +5,10 @@ export const IOS_OUTPUT = 'proj.ios_mac/ios/Images.xcassets/AppIcon.appiconset';
 export const MAC_OUTPUT = 'proj.ios_mac/mac/Icon.icns';
 export const WIN_OUTPUT = 'proj.win32/res/game.ico';
 
-const layout = { ios: IOS_OUTPUT, mac: MAC_OUTPUT, win: WIN_OUTPUT };
+const layout: Record<IconPlatform, string> = { ios: IOS_OUTPUT, mac: MAC_OUTPUT, win: WIN_OUTPUT };
 export type IconOutputs = Partial<Record<IconPlatform, string>>;
 
-export function resolveOutputs(options: GenerateIconsOptions): IconOutputs {
+function validateOptions(options: GenerateIconsOptions): void {
   if (!options || typeof options !== 'object' || Array.isArray(options)) {
     throw new TypeError('Expected an options object with outDir and/or platforms');
   }
@@ -16,14 +16,20 @@ export function resolveOutputs(options: GenerateIconsOptions): IconOutputs {
   for (const key of Object.keys(options)) {
     if (key !== 'outDir' && key !== 'platforms') throw new TypeError(`Unknown option: ${key}`);
   }
-  const { outDir = '.', platforms = PLATFORMS } = options;
-  if (typeof outDir !== 'string' || !outDir) throw new TypeError('Expected a non-empty outDir');
-  if (!Array.isArray(platforms) || !platforms.length) {
+  const { outDir, platforms } = options;
+  if (outDir !== undefined && (typeof outDir !== 'string' || !outDir)) {
+    throw new TypeError('Expected a non-empty outDir');
+  }
+  if (platforms !== undefined && (!Array.isArray(platforms) || !platforms.length)) {
     throw new TypeError('Expected a non-empty array of platforms');
   }
+}
 
+export function resolveOutputs(options: GenerateIconsOptions): IconOutputs {
+  validateOptions(options);
+  const { outDir = '.', platforms = PLATFORMS } = options;
   const outputs: IconOutputs = {};
-  for (const platform of new Set<IconPlatform>(platforms)) {
+  for (const platform of platforms) {
     if (!PLATFORMS.includes(platform)) {
       throw new RangeError(`Unknown platform: ${platform}. Expected ${PLATFORMS.join(', ')}`);
     }

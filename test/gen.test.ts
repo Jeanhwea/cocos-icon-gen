@@ -147,3 +147,30 @@ it('checks the macOS minimum size before writing any requested icons', async () 
   await expect(generateIcons(small, { outDir: root })).rejects.toThrow(/at least 1024x1024/);
   expect(existsSync(root)).toBe(false);
 });
+
+it('stretches iOS icons with alpha and center-crops desktop icons from the same source', async () => {
+  // A green square with red bands on the left and right.
+  const input = await sharp({
+    create: { width: 48, height: 48, channels: 3, background: '#00ff00' },
+  })
+    .extend({ left: 24, right: 24, top: 0, bottom: 0, background: '#ff0000' })
+    .removeAlpha()
+    .png()
+    .toBuffer();
+  const outDir = join(temp, 'landscape');
+  const files = await generateIcons(input, { outDir, platforms: ['ios', 'win'] });
+  const ios = await sharp(join(outDir, 'proj.ios_mac/ios/Images.xcassets/AppIcon.appiconset/Icon-40.png'))
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  expect(ios.info.channels).toBe(4);
+  expect([...ios.data.subarray(0, 4)]).toEqual([255, 0, 0, 255]);
+  expect([...ios.data.subarray(80, 84)]).toEqual([0, 255, 0, 255]);
+
+  const ico = await readFile(files.win!);
+  const entry = 6 + 2 * 16; // 48 x 48
+  const start = ico.readUInt32LE(entry + 12);
+  const png = ico.subarray(start, start + ico.readUInt32LE(entry + 8));
+  const pixels = await sharp(png).raw().toBuffer();
+  expect([...pixels.subarray(0, 3)]).toEqual([0, 255, 0]);
+  expect([...pixels.subarray(-3)]).toEqual([0, 255, 0]);
+});

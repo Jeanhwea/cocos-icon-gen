@@ -7,7 +7,10 @@ import { writeIosIcons } from './ios.js';
 import { createIcns, validateMacSource } from './mac.js';
 import { createIco } from './win.js';
 
-const encoders = { mac: createIcns, win: createIco };
+const desktopFormats = [
+  ['mac', createIcns],
+  ['win', createIco],
+] as const;
 
 async function generate(input: IconSource, targets: IconOutputs): Promise<GeneratedIcons> {
   const source = await readSource(input);
@@ -16,20 +19,15 @@ async function generate(input: IconSource, targets: IconOutputs): Promise<Genera
   const files: GeneratedIcons = {};
   if (targets.ios !== undefined) files.ios = await writeIosIcons(source, targets.ios);
 
-  // Desktop formats share cropped PNGs. Finish encoding before updating either file.
+  // Keep one cache across both formats and release each container after writing it.
   const render = renderIcons(source, 'cover');
-  const icons = await Promise.all(
-    (['mac', 'win'] as const).map(async (platform) => {
-      const path = targets[platform];
-      if (path === undefined) return;
-      return { platform, path, data: await encoders[platform](render) };
-    }),
-  );
-  for (const icon of icons) {
-    if (!icon) continue;
-    await mkdir(dirname(icon.path), { recursive: true });
-    await writeFile(icon.path, icon.data);
-    files[icon.platform] = icon.path;
+  for (const [platform, encode] of desktopFormats) {
+    const path = targets[platform];
+    if (path === undefined) continue;
+    const data = await encode(render);
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, data);
+    files[platform] = path;
   }
   return files;
 }

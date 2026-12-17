@@ -3,16 +3,18 @@ import sharp, { type Sharp } from 'sharp';
 import type { IconSource } from '../types.js';
 
 export async function readSource(source: IconSource): Promise<Uint8Array> {
-  if (typeof source === 'string' && source.length > 0) {
-    try {
-      return await readFile(source);
-    } catch (cause) {
-      if ((cause as NodeJS.ErrnoException).code !== 'ENOENT') throw cause;
+  if (source instanceof Uint8Array && source.byteLength) return source;
+  if (typeof source !== 'string' || !source) {
+    throw new TypeError('Expected an image path or non-empty image bytes');
+  }
+  try {
+    return await readFile(source);
+  } catch (cause) {
+    if (cause instanceof Error && 'code' in cause && cause.code === 'ENOENT') {
       throw new Error(`Source image not found: ${source}`, { cause });
     }
+    throw cause;
   }
-  if (source instanceof Uint8Array && source.byteLength) return source;
-  throw new TypeError('Expected an image path or non-empty image bytes');
 }
 
 export type RenderPng = (size: number) => Promise<Buffer>;

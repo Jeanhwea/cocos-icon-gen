@@ -17,7 +17,8 @@ export async function createIco(render: RenderPng): Promise<Buffer> {
   for (const [index, png] of images.entries()) {
     const entry = HEADER_BYTES + index * ENTRY_BYTES;
     const dimension = sizes[index] === 256 ? 0 : sizes[index];
-    file[entry] = file[entry + 1] = dimension;
+    file[entry] = dimension;
+    file[entry + 1] = dimension;
     file.writeUInt16LE(1, entry + 4); // Planes
     file.writeUInt16LE(32, entry + 6); // Bits per pixel
     file.writeUInt32LE(png.length, entry + 8);

@@ -1,3 +1,5 @@
+<img src="./logo.png" width="96" height="96" alt="cocos-icon-gen logo" />
+
 # @jeansoft/cocos-icon-gen
 
 [![npm version](https://img.shields.io/npm/v/@jeansoft/cocos-icon-gen.svg)](https://www.npmjs.com/package/@jeansoft/cocos-icon-gen)

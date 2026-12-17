@@ -5,7 +5,14 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import sharp from 'sharp';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { generateIcons, genIosIcons, genMacIcon, genWinIcon, IOS_ICONS, IOS_ICON_NAMES } from '../src/index.js';
+import {
+  generateIcons,
+  genIosIcons,
+  genMacIcon,
+  genWinIcon,
+  IOS_ICONS,
+  IOS_ICON_NAMES,
+} from '../src/index.js';
 
 const source = resolve('test/fixtures/source.png');
 let temp: string;

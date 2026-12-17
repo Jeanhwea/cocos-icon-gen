@@ -44,7 +44,10 @@ async function writeIcon(path: string, data: Buffer): Promise<string> {
   return path;
 }
 
-async function writeIcons(input: IconSource, { ios, mac, win }: IconOutputs): Promise<GeneratedIcons> {
+async function writeIcons(
+  input: IconSource,
+  { ios, mac, win }: IconOutputs,
+): Promise<GeneratedIcons> {
   const source = await readSource(input);
   // Check the most restrictive platform before writing any files.
   if (mac !== undefined) await validateMacSource(source);

@@ -1,7 +1,7 @@
 {
   "name": "@jeansoft/cocos-icon-gen",
   "version": "0.3.5",
-  "description": "Generate iOS, macOS, and Windows app icons for Cocos Creator projects from a single source image",
+  "description": "Generate iOS, macOS, and Windows icons for Cocos projects with a Node.js library and CLI",
   "author": "jeansoft",
   "homepage": "https://github.com/Jeanhwea/cocos-icon-gen#readme",
   "repository": {
@@ -12,6 +12,14 @@
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json",
+    "./dist/*": "./dist/*"
+  },
   "bin": {
     "cocos-icon-gen": "dist/cli.js"
   },
@@ -19,11 +27,12 @@
     "dist"
   ],
   "scripts": {
-    "clean": "rm -rf dist",
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
     "build": "pnpm run clean && tsc --project tsconfig.build.json",
+    "prepack": "pnpm run build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "format": "prettier --check ."
+    "format": "prettier --write ."
   },
   "dependencies": {
     "sharp": "^0.33.5"

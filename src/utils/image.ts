@@ -1,12 +1,17 @@
 import { readFile } from 'node:fs/promises';
 import type { Sharp } from 'sharp';
+import type { IconSource } from '../types.js';
 
-export async function readSource(sourcePath: string): Promise<Buffer> {
+export async function readSource(source: IconSource): Promise<Uint8Array> {
+  if (source instanceof Uint8Array && source.byteLength > 0) return source;
+  if (typeof source !== 'string' || !source) {
+    throw new TypeError('Expected an image path or non-empty image bytes');
+  }
   try {
-    return await readFile(sourcePath);
+    return await readFile(source);
   } catch (error) {
     if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
-      throw new Error(`Source image not found: ${sourcePath}`, { cause: error });
+      throw new Error(`Source image not found: ${source}`, { cause: error });
     }
     throw error;
   }

@@ -51,14 +51,17 @@ export const IOS_ICONS: IconInfo[] = IOS_ICON_NAMES.map((name) => ({
 
 export const IOS_OUTPUT = 'proj.ios_mac/ios/Images.xcassets/AppIcon.appiconset';
 
-export async function writeIosIcons(source: Buffer, outDir: string): Promise<void> {
+export async function writeIosIcons(source: Uint8Array, outDir: string): Promise<string[]> {
   const render = createPngRenderer((size) =>
     sharp(source).ensureAlpha().resize(size, size, { fit: 'fill' }),
   );
-  const images = await Promise.all(IOS_ICONS.map(({ size }) => render(size)));
+  const images = await Promise.all(
+    IOS_ICONS.map(async ({ filename, size }) => ({
+      path: join(outDir, filename),
+      data: await render(size),
+    })),
+  );
   await mkdir(outDir, { recursive: true });
-  for (const [index, { filename, size }] of IOS_ICONS.entries()) {
-    await writeFile(join(outDir, filename), images[index]);
-    console.log(`Generated: ${filename} (${size}x${size})`);
-  }
+  for (const { path, data } of images) await writeFile(path, data);
+  return images.map(({ path }) => path);
 }

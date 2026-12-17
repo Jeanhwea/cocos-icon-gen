@@ -17,7 +17,7 @@ const ICNS_SIZES = {
   ic10: 1024, // 512@2x
 };
 
-export async function validateMacSource(source: Buffer): Promise<void> {
+export async function validateMacSource(source: Uint8Array): Promise<void> {
   const { width, height } = await sharp(source).metadata();
   if (!width || !height) {
     throw new Error('Failed to read source image dimensions');

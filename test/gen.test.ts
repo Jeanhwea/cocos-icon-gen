@@ -5,8 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import sharp from 'sharp';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { genIosIcons, genMacIcon, genWinIcon, IOS_ICONS, IOS_ICON_NAMES } from '../src/index.js';
-import { generateIcons } from '../src/generators/index.js';
+import { generateIcons, genIosIcons, genMacIcon, genWinIcon, IOS_ICONS, IOS_ICON_NAMES } from '../src/index.js';
 
 const source = resolve('test/fixtures/source.png');
 let temp: string;
@@ -138,12 +137,6 @@ it('checks the macOS minimum size before writing any requested icons', async () 
   const small = join(temp, 'small.png');
   await sharp(source).resize(1024, 512).png().toFile(small);
   const root = join(temp, 'invalid');
-  await expect(
-    generateIcons(small, {
-      ios: join(root, 'ios'),
-      mac: join(root, 'Icon.icns'),
-      win: join(root, 'game.ico'),
-    }),
-  ).rejects.toThrow(/at least 1024x1024/);
+  await expect(generateIcons(small, { outDir: root })).rejects.toThrow(/at least 1024x1024/);
   expect(existsSync(root)).toBe(false);
 });

@@ -1,33 +1,28 @@
 #!/usr/bin/env node
-import { join } from 'node:path';
+import { basename } from 'node:path';
 import { parseArgs } from 'node:util';
-import { generateIcons } from './generators/index.js';
-import { APP_DESCRIPTION, APP_NAME, APP_VERSION } from './version.js';
-import { IOS_OUTPUT } from './generators/ios.js';
-import { MAC_OUTPUT } from './generators/mac.js';
-import { WIN_OUTPUT } from './generators/win.js';
+import { APP_DESCRIPTION, APP_VERSION, generateIcons, parseIconSize } from './index.js';
+import { PLATFORMS } from './types.js';
 
-function printUsage(): void {
-  console.error(`Usage: ${APP_NAME} <source-image> [output-dir]
+const usage = `Usage: cocos-icon-gen <source-image> [output-dir] [options]
 ${APP_DESCRIPTION}
 
 Options:
   -h, --help       Show this help message
   -v, --version    Show version number
-  -i, --ios        Generate iOS icons only (default: all)
-  -m, --mac        Generate macOS icon only (default: all)
-  -w, --win        Generate Windows icon only (default: all)
+  -i, --ios        Generate iOS icons
+  -m, --mac        Generate a macOS icon (requires at least 1024x1024)
+  -w, --win        Generate a Windows icon
 
 When no platform flags are specified, all three icon sets are generated.
 
 Examples:
-  ${APP_NAME} icon.png
-  ${APP_NAME} icon.png ./output
-  ${APP_NAME} --ios icon.png
-  ${APP_NAME} --mac --win icon.png
+  cocos-icon-gen icon.png
+  cocos-icon-gen icon.png ./output
+  cocos-icon-gen --ios icon.png
+  cocos-icon-gen --mac --win icon.png
 
-Version: v${APP_VERSION}`);
-}
+Version: v${APP_VERSION}`;
 
 async function main(): Promise<void> {
   const { positionals, values } = parseArgs({
@@ -42,7 +37,7 @@ async function main(): Promise<void> {
   });
 
   if (values.help) {
-    printUsage();
+    console.log(usage);
     return;
   }
 
@@ -51,20 +46,26 @@ async function main(): Promise<void> {
     return;
   }
 
-  if (positionals.length < 1) {
-    printUsage();
+  if (positionals.length < 1 || positionals.length > 2) {
+    console.error(usage);
     process.exitCode = 1;
     return;
   }
 
-  const [source, outDir = '.'] = positionals;
-  const all = !values.ios && !values.mac && !values.win;
+  const [source, outDir] = positionals;
+  const selected = PLATFORMS.filter((platform) => values[platform]);
   console.log(`Current Version: v${APP_VERSION}`);
-  await generateIcons(source, {
-    ios: all || values.ios ? join(outDir, IOS_OUTPUT) : undefined,
-    mac: all || values.mac ? join(outDir, MAC_OUTPUT) : undefined,
-    win: all || values.win ? join(outDir, WIN_OUTPUT) : undefined,
+  const files = await generateIcons(source, {
+    outDir,
+    platforms: selected.length ? selected : undefined,
   });
+  for (const path of files.ios ?? []) {
+    const name = basename(path);
+    const size = parseIconSize(name);
+    console.log(`Generated: ${name} (${size}x${size})`);
+  }
+  if (files.mac) console.log(`Generated: ${files.mac} (multi-resolution ICNS)`);
+  if (files.win) console.log(`Generated: ${files.win} (multi-resolution ICO)`);
   console.log('Icons generated successfully!');
 }
 

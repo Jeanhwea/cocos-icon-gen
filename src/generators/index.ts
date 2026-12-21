@@ -1,9 +1,14 @@
-import { mkdir, writeFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
-import { IOS_OUTPUT, MAC_OUTPUT, WIN_OUTPUT, resolveOutputs, type IconOutputs } from '../layout.js';
+import {
+  ANDROID_OUTPUT,
+  IOS_OUTPUT,
+  MAC_OUTPUT,
+  WIN_OUTPUT,
+  resolveOutputs,
+  type IconOutputs,
+} from '../layout.js';
 import type { GeneratedIcons, GenerateIconsOptions, IconSource } from '../types.js';
 import { readSource, renderIcons } from '../utils/image.js';
-import { writeIosIcons } from './ios.js';
+import { overwrite, scanIcons } from './existing.js';
 import { createIcns, validateMacSource } from './mac.js';
 import { createIco } from './win.js';
 
@@ -13,31 +18,41 @@ const desktopFormats = [
 ] as const;
 
 async function generate(input: IconSource, targets: IconOutputs): Promise<GeneratedIcons> {
+  const existing = scanIcons(targets);
   const source = await readSource(input);
-  if (targets.mac !== undefined) await validateMacSource(source);
+  if (existing.mac) await validateMacSource(source);
 
   const files: GeneratedIcons = {};
-  if (targets.ios !== undefined) files.ios = await writeIosIcons(source, targets.ios);
+  const cover = renderIcons(source, 'cover');
+  const fill = renderIcons(source, 'fill');
+  for (const platform of ['ios', 'android'] as const) {
+    const render = platform === 'ios' ? fill : cover;
+    for (const { path, size } of existing[platform]) {
+      const data = await render(size);
+      if (await overwrite(path, data)) (files[platform] ??= []).push(path);
+    }
+  }
 
-  // Keep one cache across both formats and release each container after writing it.
-  const render = renderIcons(source, 'cover');
+  // Android and both desktop formats share the center-cropped PNG cache.
   for (const [platform, encode] of desktopFormats) {
-    const path = targets[platform];
-    if (path === undefined) continue;
-    const data = await encode(render);
-    await mkdir(dirname(path), { recursive: true });
-    await writeFile(path, data);
-    files[platform] = path;
+    const path = existing[platform];
+    if (!path) continue;
+    const data = await encode(cover);
+    if (await overwrite(path, data)) files[platform] = path;
   }
   return files;
 }
 
-/** Generate the selected icons and return their absolute paths in the Cocos project. */
+/** Update existing icons and return their absolute paths in the Cocos project. */
 export async function generateIcons(
   source: IconSource,
   options: GenerateIconsOptions = {},
 ): Promise<GeneratedIcons> {
   return generate(source, resolveOutputs(options));
+}
+
+export async function genAndroidIcons(source: IconSource, outDir = ANDROID_OUTPUT): Promise<void> {
+  await generate(source, { android: outDir });
 }
 
 export async function genIosIcons(source: IconSource, outDir = IOS_OUTPUT): Promise<void> {

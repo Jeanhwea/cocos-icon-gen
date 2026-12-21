@@ -1,7 +1,7 @@
 {
   "name": "@jeansoft/cocos-icon-gen",
   "version": "0.4.0",
-  "description": "Generate iOS, macOS, and Windows icons for Cocos projects with a Node.js library and CLI",
+  "description": "Update existing Android, iOS, macOS, and Windows icons for Cocos projects with a Node.js library and CLI",
   "author": "jeansoft",
   "homepage": "https://github.com/Jeanhwea/cocos-icon-gen#readme",
   "repository": {

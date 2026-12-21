@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { copyFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 // Install outside the repo so the consumer cannot pick up our dev dependencies.
 const cwd = await mkdtemp(join(tmpdir(), 'cocos-icon-consumer-'));
@@ -23,11 +23,23 @@ try {
     'NodeNext',
     'consumer.mts',
   );
+  const win = 'proj.win32/res/game.ico';
+  for (const file of [
+    win,
+    join('desktop', win),
+    join('cli', win),
+    'proj.ios_mac/mac/Icon.icns',
+    'proj.ios_mac/ios/Images.xcassets/AppIcon.appiconset/Icon-1024.png',
+    'proj.android/app/res/mipmap-mdpi/ic_launcher.png',
+  ]) {
+    await mkdir(join(cwd, dirname(file)), { recursive: true });
+    await writeFile(join(cwd, file), '');
+  }
   run('consumer.mjs');
   pnpm('exec', 'cocos-icon-gen', '--win', 'logo.png', 'cli');
 
-  const win = 'proj.win32/res/game.ico';
   const expected = await readFile(join(cwd, win));
+  assert.equal(expected.readUInt16LE(4), 6);
   for (const dir of ['desktop', 'cli']) {
     assert.deepEqual(await readFile(join(cwd, dir, win)), expected);
   }

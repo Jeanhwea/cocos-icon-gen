@@ -1,7 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import type { IconInfo } from '../types.js';
-import { renderIcons } from '../utils/image.js';
 
 export { IOS_OUTPUT } from '../layout.js';
 
@@ -27,6 +24,7 @@ const variants = [
   '20@2x',
   '20',
   '57@2x',
+  '1024',
 ];
 
 export const IOS_ICON_NAMES = variants.map((variant) => `Icon-${variant}.png`);
@@ -43,12 +41,3 @@ export const IOS_ICONS: IconInfo[] = IOS_ICON_NAMES.map((filename) => ({
   filename,
   size: parseIconSize(filename),
 }));
-
-export async function writeIosIcons(source: Uint8Array, outDir: string): Promise<string[]> {
-  const render = renderIcons(source, 'fill');
-  const paths = IOS_ICONS.map(({ filename }) => join(outDir, filename));
-  const images = await Promise.all(IOS_ICONS.map(({ size }) => render(size)));
-  await mkdir(outDir, { recursive: true });
-  for (const [i, path] of paths.entries()) await writeFile(path, images[i]);
-  return paths;
-}

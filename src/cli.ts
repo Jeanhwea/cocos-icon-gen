@@ -1,17 +1,12 @@
 #!/usr/bin/env node
 import { parseArgs } from 'node:util';
-import {
-  APP_DESCRIPTION,
-  APP_VERSION,
-  generateIcons,
-  IOS_ICONS,
-  type GeneratedIcons,
-} from './index.js';
+import { APP_DESCRIPTION, APP_VERSION, generateIcons, type GeneratedIcons } from './index.js';
 import { PLATFORMS } from './types.js';
 
 const flags = {
   help: { type: 'boolean', short: 'h' },
   version: { type: 'boolean', short: 'v' },
+  android: { type: 'boolean', short: 'a' },
   ios: { type: 'boolean', short: 'i' },
   mac: { type: 'boolean', short: 'm' },
   win: { type: 'boolean', short: 'w' },
@@ -23,29 +18,25 @@ ${APP_DESCRIPTION}
 Options:
   -h, --help       Show this help message
   -v, --version    Show version number
-  -i, --ios        Generate iOS icons
-  -m, --mac        Generate a macOS icon (requires at least 1024x1024)
-  -w, --win        Generate a Windows icon
+  -a, --android    Update Android launcher icons
+  -i, --ios        Update iOS icons
+  -m, --mac        Update a macOS icon (requires at least 1024x1024)
+  -w, --win        Update a Windows icon
 
-When no platform flags are specified, all three icon sets are generated.
+Scans all platforms by default. Missing files and directories are skipped.
 
 Examples:
   cocos-icon-gen icon.png
-  cocos-icon-gen icon.png ./output
+  cocos-icon-gen icon.png ./game
   cocos-icon-gen --ios icon.png
   cocos-icon-gen --mac --win icon.png
 
 Version: v${APP_VERSION}`;
 
 function printResults(files: GeneratedIcons): void {
-  if (files.ios) {
-    for (const { filename, size } of IOS_ICONS) {
-      console.log(`Generated: ${filename} (${size}x${size})`);
-    }
-  }
-  if (files.mac) console.log(`Generated: ${files.mac} (multi-resolution ICNS)`);
-  if (files.win) console.log(`Generated: ${files.win} (multi-resolution ICO)`);
-  console.log('Icons generated successfully!');
+  const paths = Object.values(files).flat();
+  for (const path of paths) console.log(`Updated: ${path}`);
+  if (!paths.length) console.log('No existing icons found. Nothing updated.');
 }
 
 async function main(args: string[]): Promise<void> {

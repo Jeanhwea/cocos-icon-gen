@@ -8,5 +8,5 @@ it('exports the package identity and CLI description', () => {
   expect(APP_NAME).toBe(pkg.name);
   expect(APP_VERSION).toBe(pkg.version);
   expect(APP_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
-  expect(APP_DESCRIPTION).toBe('Generate app icons for Cocos projects');
+  expect(APP_DESCRIPTION).toBe('Update existing app icons in Cocos projects');
 });

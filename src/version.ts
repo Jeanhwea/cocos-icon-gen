@@ -4,4 +4,4 @@ const pkg: { name: string; version: string } = createRequire(import.meta.url)('.
 
 export const APP_NAME = pkg.name;
 export const APP_VERSION = pkg.version;
-export const APP_DESCRIPTION = 'Generate app icons for Cocos projects';
+export const APP_DESCRIPTION = 'Update existing app icons in Cocos projects';

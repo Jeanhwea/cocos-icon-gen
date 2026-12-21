@@ -3,7 +3,7 @@ export interface IconInfo {
   size: number;
 }
 
-export const PLATFORMS = ['ios', 'mac', 'win'] as const;
+export const PLATFORMS = ['ios', 'android', 'mac', 'win'] as const;
 export type IconPlatform = (typeof PLATFORMS)[number];
 
 /** Filesystem path or encoded image bytes, including a Node.js Buffer. */
@@ -12,13 +12,14 @@ export type IconSource = string | Uint8Array;
 export interface GenerateIconsOptions {
   /** Root of the Cocos project. Defaults to the working directory. */
   outDir?: string;
-  /** Select one or more platforms. Omit to generate all three. */
+  /** Select one or more platforms. Omit to scan all platforms. */
   platforms?: readonly IconPlatform[];
 }
 
-/** Absolute paths to the files written, grouped by selected platform. */
+/** Absolute paths to the files written, omitting platforms with no updates. */
 export interface GeneratedIcons {
   ios?: string[];
+  android?: string[];
   mac?: string;
   win?: string;
 }

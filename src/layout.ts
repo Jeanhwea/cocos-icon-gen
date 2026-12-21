@@ -1,11 +1,17 @@
 import { resolve } from 'node:path';
 import { PLATFORMS, type GenerateIconsOptions, type IconPlatform } from './types.js';
 
+export const ANDROID_OUTPUT = 'proj.android/app/res';
 export const IOS_OUTPUT = 'proj.ios_mac/ios/Images.xcassets/AppIcon.appiconset';
 export const MAC_OUTPUT = 'proj.ios_mac/mac/Icon.icns';
 export const WIN_OUTPUT = 'proj.win32/res/game.ico';
 
-const layout: Record<IconPlatform, string> = { ios: IOS_OUTPUT, mac: MAC_OUTPUT, win: WIN_OUTPUT };
+const layout: Record<IconPlatform, string> = {
+  android: ANDROID_OUTPUT,
+  ios: IOS_OUTPUT,
+  mac: MAC_OUTPUT,
+  win: WIN_OUTPUT,
+};
 export type IconOutputs = Partial<Record<IconPlatform, string>>;
 
 function validateOptions(options: GenerateIconsOptions): void {

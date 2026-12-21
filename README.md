@@ -5,7 +5,9 @@
 [![npm version](https://img.shields.io/npm/v/@jeansoft/cocos-icon-gen.svg)](https://www.npmjs.com/package/@jeansoft/cocos-icon-gen)
 [![license](https://img.shields.io/npm/l/@jeansoft/cocos-icon-gen.svg)](https://github.com/Jeanhwea/cocos-icon-gen/blob/master/LICENSE)
 
-Generate iOS, macOS, and Windows icons for a Cocos project from one source image. Use the Node.js library in your build script or run the CLI.
+Update existing iOS, Android, macOS, and Windows icons in a Cocos project from one source image.
+
+The CLI and Node.js library scan the paths listed below before writing. They overwrite only existing icon files and skip missing files and directories. For example, if an iOS app icon set contains only `Icon-40.png`, only that PNG is updated. Asset catalogs, Android XML files and other resources are left untouched.
 
 ## Node.js library
 
@@ -21,10 +23,10 @@ Save this example as `icons.mjs` next to a square `logo.png` of at least 1024 ×
 import { generateIcons } from '@jeansoft/cocos-icon-gen';
 
 const files = await generateIcons('logo.png');
-console.log(files.ios, files.mac, files.win);
+console.log(files.ios, files.android, files.mac, files.win);
 ```
 
-To generate a subset in a different directory, pass options as the second argument. The source can also be a `Buffer` or `Uint8Array` containing encoded image bytes.
+To update a subset in another project, pass options as the second argument. The source can also be a `Buffer` or `Uint8Array` containing encoded image bytes.
 
 ```ts
 import { readFile } from 'node:fs/promises';
@@ -39,12 +41,12 @@ const files = await generateIcons(image, options);
 console.log(files.win); // Absolute path ending in game/proj.win32/res/game.ico
 ```
 
-| Option      | Default                   | Behavior                                                                                   |
-| ----------- | ------------------------- | ------------------------------------------------------------------------------------------ |
-| `outDir`    | Current working directory | Project root for the output layout below. Existing icon files at those paths are replaced. |
-| `platforms` | `['ios', 'mac', 'win']`   | A non-empty list of target platforms. Repeated entries are ignored.                        |
+| Option      | Default                            | Behavior                                                                                   |
+| ----------- | ---------------------------------- | ------------------------------------------------------------------------------------------ |
+| `outDir`    | Current working directory          | Project root for the output layout below. Existing icon files at those paths are replaced. |
+| `platforms` | `['ios', 'android', 'mac', 'win']` | A non-empty list of target platforms. Repeated entries are ignored.                        |
 
-`generateIcons` returns a `Promise<GeneratedIcons>` with absolute paths for selected platforms only. The `ios` field is an array of PNG paths. The `mac` and `win` fields each contain one file path. The library writes no console output and rejects the promise on errors.
+`generateIcons` returns a `Promise<GeneratedIcons>` with absolute paths for files actually updated. Platforms with no updates are omitted. If nothing matches, the result is `{}`. Both `ios` and `android` are arrays of PNG paths. The `mac` and `win` fields each contain one file path. The library writes no console output and rejects the promise on errors.
 
 Both the default and named exports refer to the same function. The package includes TypeScript declarations for `IconSource`, `IconPlatform`, `GenerateIconsOptions` and `GeneratedIcons`.
 
@@ -64,23 +66,24 @@ cocos-icon-gen <source-image> [output-dir] [options]
 ```
 
 - `<source-image>` — Source image path (PNG, JPEG, WebP, etc.)
-- `output-dir` — Output directory (default: current directory `.`)
+- `output-dir` — Existing project root (default: current directory `.`)
 - `-h, --help` — Show help
 - `-v, --version` — Show version number
+- `-a, --android` — Android icons only
 - `-i, --ios` — iOS icons only
 - `-m, --mac` — macOS icon only
 - `-w, --win` — Windows icon only
 
-Omitting platform flags generates all three.
+Omitting platform flags scans all four platforms. The CLI reports each updated path and exits successfully if none match.
 
 ### Examples
 
 ```bash
-# All three icon sets
+# Scan all four platforms
 cocos-icon-gen icon.png
 
-# Custom output directory
-cocos-icon-gen icon.png ./my-icons
+# Another project
+cocos-icon-gen icon.png ./game
 
 # iOS only
 cocos-icon-gen --ios icon.png
@@ -91,24 +94,29 @@ cocos-icon-gen --mac --win icon.png
 
 ## Output layout
 
-Both the library and CLI require an image at least 1024 pixels wide and 1024 pixels tall when macOS is selected. They check this before writing any icons. For a non-square source, iOS stretches the image to a square. macOS and Windows crop it to a square from the center.
+Both the library and CLI require an image at least 1024 pixels wide and 1024 pixels tall when macOS is selected and `Icon.icns` exists. They check this before writing any icons. For a non-square source, iOS stretches the image to a square. The 1024 px iOS store icon uses a white background for transparency. Android, macOS and Windows crop the source to a square from the center.
 
-| Platform | Path                                                                    |
-| -------- | ----------------------------------------------------------------------- |
-| iOS      | `proj.ios_mac/ios/Images.xcassets/AppIcon.appiconset/` (20 PNGs)        |
-| macOS    | `proj.ios_mac/mac/Icon.icns` (16, 32, 128, 256 and 512 pt at 1× and 2×) |
-| Windows  | `proj.win32/res/game.ico` (16, 32, 48, 64, 128 and 256 px)              |
+| Platform | Path                                                                                                     |
+| -------- | -------------------------------------------------------------------------------------------------------- |
+| iOS      | `proj.ios_mac/ios/Images.xcassets/AppIcon.appiconset/` (up to 21 PNGs, including `Icon-1024.png`)        |
+| Android  | `proj.android/app/res/mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher.png` (48, 72, 96, 144, 192 px) |
+| Android  | `proj.android/app/res/drawable-nodpi/ic_launcher_art.png` (300 px)                                       |
+| macOS    | `proj.ios_mac/mac/Icon.icns` (16, 32, 128, 256 and 512 pt at 1× and 2×)                                  |
+| Windows  | `proj.win32/res/game.ico` (16, 32, 48, 64, 128 and 256 px)                                               |
 
 ## Custom paths and utilities
 
-The single-platform functions let you choose an exact output directory or file. Each returns `Promise<void>`.
+The single-platform functions let you choose an exact output directory or file. They also skip missing files. Each returns `Promise<void>`.
 
 ```ts
 import {
+  genAndroidIcons, // (sourcePath, outDir?) => Promise<void>
   genIosIcons, // (sourcePath, outDir?) => Promise<void>
   genMacIcon, // (sourcePath, outFile?) => Promise<void>
   genWinIcon, // (sourcePath, outFile?) => Promise<void>
-  IOS_ICONS, // IconInfo[] — 20 icon definitions
+  ANDROID_ICONS, // IconInfo[] — 6 launcher icons
+  ANDROID_OUTPUT, // 'proj.android/app/res'
+  IOS_ICONS, // IconInfo[] — 21 icon definitions
   IOS_ICON_NAMES, // string[]
   IOS_OUTPUT, // 'proj.ios_mac/ios/Images.xcassets/AppIcon.appiconset'
   MAC_OUTPUT, // 'proj.ios_mac/mac/Icon.icns'
@@ -122,6 +130,7 @@ import type { IconInfo } from '@jeansoft/cocos-icon-gen';
 
 ```ts
 // Default outputs match the Cocos project layout.
+await genAndroidIcons('icon.png'); // proj.android/app/res/...
 await genIosIcons('icon.png'); // proj.ios_mac/ios/...
 await genIosIcons('icon.png', 'output/ios');
 await genMacIcon('icon.png'); // proj.ios_mac/mac/Icon.icns

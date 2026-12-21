@@ -7,6 +7,9 @@ import sharp from 'sharp';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import {
   generateIcons,
+  genAndroidIcons,
+  ANDROID_ICONS,
+  MAC_OUTPUT,
   genIosIcons,
   genMacIcon,
   genWinIcon,
@@ -15,6 +18,7 @@ import {
   IOS_OUTPUT,
   WIN_OUTPUT,
 } from '../src/index.js';
+import { seed } from './seed.js';
 
 const source = resolve('test/fixtures/source.png');
 let temp: string;
@@ -34,15 +38,34 @@ async function expectPng(input: string | Buffer, size: number) {
 
 it('writes every iOS icon at its resolved pixel size', async () => {
   const outDir = join(temp, 'ios');
+  await seed(...IOS_ICON_NAMES.map((name) => join(outDir, name)));
   await genIosIcons(source, outDir);
   expect((await readdir(outDir)).sort()).toEqual([...IOS_ICON_NAMES].sort());
+  expect((await sharp(join(outDir, 'Icon-1024.png')).metadata()).hasAlpha).toBe(false);
   for (const { filename, size } of IOS_ICONS) {
     await expectPng(join(outDir, filename), size);
   }
 });
 
+it('updates all existing Android launcher sizes', async () => {
+  const dir = join(temp, 'android');
+  const icons = [
+    ['mipmap-mdpi/ic_launcher.png', 48],
+    ['mipmap-hdpi/ic_launcher.png', 72],
+    ['mipmap-xhdpi/ic_launcher.png', 96],
+    ['mipmap-xxhdpi/ic_launcher.png', 144],
+    ['mipmap-xxxhdpi/ic_launcher.png', 192],
+    ['drawable-nodpi/ic_launcher_art.png', 300],
+  ] as const;
+  expect(ANDROID_ICONS).toEqual(icons.map(([filename, size]) => ({ filename, size })));
+  await seed(...icons.map(([name]) => join(dir, name)));
+  await genAndroidIcons(source, dir);
+  for (const { filename, size } of ANDROID_ICONS) await expectPng(join(dir, filename), size);
+});
+
 it('stores the correct 1x and 2x image formats and sizes in each ICNS entry', async () => {
   const outFile = join(temp, 'mac/Icon.icns');
+  await seed(outFile);
   await genMacIcon(source, outFile);
   const data = await readFile(outFile);
   expect(data.toString('ascii', 0, 4)).toBe('icns');
@@ -100,6 +123,7 @@ it.runIf(process.platform === 'darwin')(
     })
       .png()
       .toFile(input);
+    await seed(output);
     await genMacIcon(input, output);
     execFileSync('/usr/bin/iconutil', ['-c', 'iconset', output, '-o', iconset]);
     for (const size of [16, 32]) {
@@ -113,6 +137,7 @@ it.runIf(process.platform === 'darwin')(
 
 it('writes a contiguous ICO directory with the correct sizes and offsets', async () => {
   const outFile = join(temp, 'win/game.ico');
+  await seed(outFile);
   await genWinIcon(source, outFile);
   const data = await readFile(outFile);
   const sizes = [16, 32, 48, 64, 128, 256];
@@ -135,19 +160,27 @@ it('writes a contiguous ICO directory with the correct sizes and offsets', async
   expect(offset).toBe(data.length);
 });
 
-it.each([genIosIcons, genMacIcon, genWinIcon])('%s reports a missing source', async (generate) => {
-  const missing = join(temp, 'nonexistent.png');
-  await expect(generate(missing, join(temp, 'unused'))).rejects.toThrow(
-    `Source image not found: ${missing}`,
-  );
-});
+it.each([genAndroidIcons, genIosIcons, genMacIcon, genWinIcon])(
+  '%s reports a missing source',
+  async (generate) => {
+    const missing = join(temp, 'nonexistent.png');
+    await expect(generate(missing, join(temp, 'unused'))).rejects.toThrow(
+      `Source image not found: ${missing}`,
+    );
+  },
+);
 
 it('checks the macOS minimum size before writing any requested icons', async () => {
   const small = join(temp, 'small.png');
   await sharp(source).resize(1024, 512).png().toFile(small);
   const root = join(temp, 'invalid');
+  const ios = join(root, IOS_OUTPUT, 'Icon-40.png');
+  const mac = join(root, MAC_OUTPUT);
+  await seed(ios, mac);
   await expect(generateIcons(small, { outDir: root })).rejects.toThrow(/at least 1024x1024/);
-  expect(existsSync(root)).toBe(false);
+  expect(await readFile(ios, 'utf8')).toBe('original');
+  expect(await readFile(mac, 'utf8')).toBe('original');
+  expect(existsSync(join(root, WIN_OUTPUT))).toBe(false);
 });
 
 it('stretches iOS icons with alpha and center-crops desktop icons from the same source', async () => {
@@ -160,6 +193,7 @@ it('stretches iOS icons with alpha and center-crops desktop icons from the same 
     .png()
     .toBuffer();
   const outDir = join(temp, 'landscape');
+  await seed(join(outDir, IOS_OUTPUT, 'Icon-40.png'), join(outDir, WIN_OUTPUT));
   await generateIcons(input, { outDir, platforms: ['ios', 'win'] });
   const ios = await sharp(join(outDir, IOS_OUTPUT, 'Icon-40.png'))
     .raw()

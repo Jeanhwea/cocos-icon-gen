@@ -23,6 +23,7 @@ const icons = [
   ['Icon-20@2x.png', 40],
   ['Icon-20.png', 20],
   ['Icon-57@2x.png', 114],
+  ['Icon-1024.png', 1024],
 ] as const;
 
 it('exposes all iOS names and pixel sizes in generation order', () => {

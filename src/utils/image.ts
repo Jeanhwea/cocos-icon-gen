@@ -34,6 +34,8 @@ export function createPngRenderer(resize: (size: number) => Sharp): RenderPng {
 export function renderIcons(source: Uint8Array, fit: 'fill' | 'cover'): RenderPng {
   return createPngRenderer((size) => {
     const image = sharp(source).resize(size, size, { fit });
-    return fit === 'fill' ? image.ensureAlpha() : image;
+    if (fit === 'cover') return image;
+    // The iOS App Store icon must be opaque.
+    return size === 1024 ? image.flatten({ background: 'white' }) : image.ensureAlpha();
   });
 }

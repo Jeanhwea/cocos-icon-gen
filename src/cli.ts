@@ -6,6 +6,7 @@ import { PLATFORMS } from './types.js';
 const flags = {
   help: { type: 'boolean', short: 'h' },
   version: { type: 'boolean', short: 'v' },
+  'android-background': { type: 'string' },
   android: { type: 'boolean', short: 'a' },
   ios: { type: 'boolean', short: 'i' },
   mac: { type: 'boolean', short: 'm' },
@@ -19,6 +20,7 @@ Options:
   -h, --help       Show this help message
   -v, --version    Show version number
   -a, --android    Update Android launcher icons
+  --android-background <color>  Adaptive icon background (auto, keep, or '#RRGGBB')
   -i, --ios        Update iOS icons
   -m, --mac        Update a macOS icon (requires at least 1024x1024)
   -w, --win        Update a Windows icon
@@ -52,7 +54,8 @@ async function main(args: string[]): Promise<void> {
   const selected = PLATFORMS.filter((key) => values[key]);
   const platforms = selected.length ? selected : PLATFORMS;
   console.log(`Current Version: v${APP_VERSION}`);
-  printResults(await generateIcons(source, { outDir, platforms }));
+  const androidBackground = values['android-background'];
+  printResults(await generateIcons(source, { outDir, platforms, androidBackground }));
 }
 
 main(process.argv.slice(2)).catch((error) => {

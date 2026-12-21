@@ -6,14 +6,14 @@ import type { IconInfo } from '../types.js';
 import { ANDROID_ICONS } from './android.js';
 import { IOS_ICONS } from './ios.js';
 
-function isFile(path: string): boolean {
+export function isFile(path: string): boolean {
   return lstatSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
 }
 
 function existingPngs(dir: string | undefined, icons: IconInfo[]) {
   if (dir === undefined) return [];
   return icons
-    .map(({ filename, size }) => ({ path: join(dir, filename), size }))
+    .map(({ filename, size }) => ({ path: join(dir, filename), filename, size }))
     .filter(({ path }) => isFile(path));
 }
 

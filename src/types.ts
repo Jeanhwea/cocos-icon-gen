@@ -14,6 +14,8 @@ export interface GenerateIconsOptions {
   outDir?: string;
   /** Select one or more platforms. Omit to scan all platforms. */
   platforms?: readonly IconPlatform[];
+  /** Adaptive launcher background: 'auto' (default), 'keep', or a #RRGGBB color. */
+  androidBackground?: string;
 }
 
 /** Absolute paths to the files written, omitting platforms with no updates. */

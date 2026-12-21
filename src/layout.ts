@@ -20,9 +20,17 @@ function validateOptions(options: GenerateIconsOptions): void {
   }
   // Catch misspelled keys before falling back to the working directory or all platforms.
   for (const key of Object.keys(options)) {
-    if (key !== 'outDir' && key !== 'platforms') throw new TypeError(`Unknown option: ${key}`);
+    if (key !== 'outDir' && key !== 'platforms' && key !== 'androidBackground')
+      throw new TypeError(`Unknown option: ${key}`);
   }
-  const { outDir, platforms } = options;
+  const { outDir, platforms, androidBackground } = options;
+  if (
+    androidBackground !== undefined &&
+    (typeof androidBackground !== 'string' ||
+      !/^(auto|keep|#[0-9a-fA-F]{6})$/.test(androidBackground))
+  ) {
+    throw new TypeError('Expected androidBackground to be auto, keep, or #RRGGBB');
+  }
   if (outDir !== undefined && (typeof outDir !== 'string' || !outDir)) {
     throw new TypeError('Expected a non-empty outDir');
   }

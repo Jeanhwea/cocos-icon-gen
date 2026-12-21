@@ -8,6 +8,8 @@ import {
 } from '../layout.js';
 import type { GeneratedIcons, GenerateIconsOptions, IconSource } from '../types.js';
 import { readSource, renderIcons } from '../utils/image.js';
+import { prepareAdaptiveIcon } from './adaptive.js';
+import { ANDROID_ART } from './android.js';
 import { overwrite, scanIcons } from './existing.js';
 import { createIcns, validateMacSource } from './mac.js';
 import { createIco } from './win.js';
@@ -17,7 +19,11 @@ const desktopFormats = [
   ['win', createIco],
 ] as const;
 
-async function generate(input: IconSource, targets: IconOutputs): Promise<GeneratedIcons> {
+async function generate(
+  input: IconSource,
+  targets: IconOutputs,
+  androidBackground?: string,
+): Promise<GeneratedIcons> {
   const existing = scanIcons(targets);
   const source = await readSource(input);
   if (existing.mac) await validateMacSource(source);
@@ -25,12 +31,22 @@ async function generate(input: IconSource, targets: IconOutputs): Promise<Genera
   const files: GeneratedIcons = {};
   const cover = renderIcons(source, 'cover');
   const fill = renderIcons(source, 'fill');
+  const art = existing.android.find((icon) => icon.filename === ANDROID_ART);
+  const adaptive =
+    art && targets.android
+      ? await prepareAdaptiveIcon(targets.android, cover, art.size, androidBackground)
+      : undefined;
+
   for (const platform of ['ios', 'android'] as const) {
     const render = platform === 'ios' ? fill : cover;
-    for (const { path, size } of existing[platform]) {
-      const data = await render(size);
-      if (await overwrite(path, data)) (files[platform] ??= []).push(path);
+    for (const icon of existing[platform]) {
+      const data = icon === art && adaptive ? adaptive.art : await render(icon.size);
+      if (await overwrite(icon.path, data)) (files[platform] ??= []).push(icon.path);
     }
+  }
+  if (adaptive?.colors && art && files.android?.includes(art.path)) {
+    const { path, data } = adaptive.colors;
+    if (await overwrite(path, data)) files.android.push(path);
   }
 
   // Android and both desktop formats share the center-cropped PNG cache.
@@ -48,7 +64,7 @@ export async function generateIcons(
   source: IconSource,
   options: GenerateIconsOptions = {},
 ): Promise<GeneratedIcons> {
-  return generate(source, resolveOutputs(options));
+  return generate(source, resolveOutputs(options), options.androidBackground);
 }
 
 export async function genAndroidIcons(source: IconSource, outDir = ANDROID_OUTPUT): Promise<void> {

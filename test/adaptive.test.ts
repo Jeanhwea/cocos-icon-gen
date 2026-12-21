@@ -116,3 +116,49 @@ it('leaves unrelated foregrounds, unreferenced colors and missing resources alon
   await generateIcons(input, { outDir });
   expect(existsSync(palette)).toBe(false);
 });
+
+it('uses the background behind a thin outline even when the center dominates the image', async () => {
+  const source = await sharp(await logo('#FABE03'))
+    .resize(260, 260)
+    .extend({ top: 20, bottom: 20, left: 20, right: 20, background: '#0875F0' })
+    .png()
+    .toBuffer();
+  const outlined = await sharp(source)
+    .extend({ top: 2, bottom: 2, left: 2, right: 2, background: '#101010' })
+    .png()
+    .toBuffer();
+  await generateIcons(outlined, { outDir });
+  const xml = await readFile(palette, 'utf8');
+  const match = xml.match(/<color name="ic_launcher_background"> #([0-9A-F]{6}) /);
+  const [r, g, b] = Buffer.from(match![1], 'hex');
+  expect(r).toBeLessThan(20);
+  expect(g).toBeGreaterThan(100);
+  expect(b).toBeGreaterThan(220);
+});
+
+it.each([
+  ['#183060', '#D5DAE2'],
+  ['#FECB28', '#3D310A'],
+])(
+  'chooses a contrasting background for a transparent logo with a %s mark',
+  async (color, expected) => {
+    const mark = await sharp(await logo(color))
+      .resize(160, 160)
+      .extend({ top: 70, bottom: 70, left: 70, right: 70, background: '#00000000' })
+      .png()
+      .toBuffer();
+    await generateIcons(mark, { outDir });
+    expect(await readFile(palette, 'utf8')).toBe(colors.replace(' #007BFF ', ' ' + expected + ' '));
+    expect((await sharp(art).raw().toBuffer())[3]).toBe(0);
+  },
+);
+
+it('keeps the current background for equally strong competing colors', async () => {
+  const split = await sharp(await logo('#FA3400'))
+    .resize(150, 300, { fit: 'fill' })
+    .extend({ right: 150, background: '#0035FA' })
+    .png()
+    .toBuffer();
+  await generateIcons(split, { outDir });
+  expect(await readFile(palette, 'utf8')).toBe(colors);
+});

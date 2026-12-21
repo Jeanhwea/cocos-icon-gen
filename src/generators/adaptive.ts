@@ -2,36 +2,12 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import type { RenderPng } from '../utils/image.js';
+import { detectBackground } from './background.js';
 import { isFile } from './existing.js';
 
 interface AdaptiveIcon {
   art: Buffer;
   colors?: { path: string; data: Buffer };
-}
-
-// Ignore transparent edges and group similar shades before averaging the largest group.
-async function edgeColor(art: Buffer): Promise<string | undefined> {
-  const size = 128;
-  const pixels = await sharp(art).resize(size, size).ensureAlpha().raw().toBuffer();
-  const groups = new Map<string, { count: number; sum: number[] }>();
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      if (x && y && x !== size - 1 && y !== size - 1) continue;
-      const offset = (y * size + x) * 4;
-      if (pixels[offset + 3] < 240) continue;
-      const rgb = Array.from(pixels.subarray(offset, offset + 3));
-      const key = rgb.map((v) => Math.round(v / 32)).join(',');
-      const group = groups.get(key) ?? { count: 0, sum: [0, 0, 0] };
-      group.count++;
-      rgb.forEach((v, i) => (group.sum[i] += v));
-      groups.set(key, group);
-    }
-  }
-  const top = [...groups.values()].sort((a, b) => b.count - a.count)[0];
-  // Keep the project color when less than 10% of the border agrees.
-  if (!top || top.count < (size - 1) * 4 * 0.1) return;
-  const rgb = top.sum.map((value) => Math.round(value / top.count));
-  return '#' + Buffer.from(rgb).toString('hex').toUpperCase();
 }
 
 function similar(a: string, b: string): boolean {
@@ -93,7 +69,7 @@ export async function prepareAdaptiveIcon(
       visibleXml(colors),
     );
   if (!entry) return result;
-  const color = background === 'auto' ? await edgeColor(art) : background;
+  const color = background === 'auto' ? await detectBackground(art) : background;
   if (!color || color.toUpperCase() === entry[1].toUpperCase()) return result;
   if (background === 'auto' && similar(color, entry[1])) return result;
 

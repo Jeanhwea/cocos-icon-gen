@@ -41,11 +41,11 @@ const files = await generateIcons(image, options);
 console.log(files.win); // Absolute path ending in game/proj.win32/res/game.ico
 ```
 
-| Option              | Default                            | Behavior                                                                                   |
-| ------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------ |
-| `outDir`            | Current working directory          | Project root for the output layout below. Existing icon files at those paths are replaced. |
-| `platforms`         | `['ios', 'android', 'mac', 'win']` | A non-empty list of target platforms. Repeated entries are ignored.                        |
-| `androidBackground` | `'auto'`                           | Use the dominant edge color, keep the current color with `'keep'`, or specify `'#RRGGBB'`. |
+| Option              | Default                            | Behavior                                                                                       |
+| ------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `outDir`            | Current working directory          | Project root for the output layout below. Existing icon files at those paths are replaced.     |
+| `platforms`         | `['ios', 'android', 'mac', 'win']` | A non-empty list of target platforms. Repeated entries are ignored.                            |
+| `androidBackground` | `'auto'`                           | Pick a background automatically, keep the current color with `'keep'`, or specify `'#RRGGBB'`. |
 
 `generateIcons` returns a `Promise<GeneratedIcons>` with absolute paths for files actually updated. Platforms with no updates are omitted. If nothing matches, the result is `{}`. `ios` and `android` are arrays of updated paths. The Android array includes `values/colors.xml` when the background color changes. The `mac` and `win` fields each contain one file path. The library writes no console output and rejects the promise on errors.
 
@@ -114,9 +114,15 @@ The five legacy `ic_launcher.png` sizes use the full square logo. For the 300 px
 - When the foreground directly references `@drawable/ic_launcher_art`, the generator centers a 204 px image on a 300 px transparent canvas. This gives the same 16% margin on each side.
 - Other launcher layouts keep the full square PNG. The generator preserves source transparency and never tries to cut a subject out of a flattened image.
 
-For these two supported foreground layouts, the generator updates only the existing `#RRGGBB` value of `ic_launcher_background` in `values/colors.xml` when the launcher references that color and the foreground PNG exists. Auto mode samples the outer edge before padding. It keeps the current color when no group of opaque pixels covers at least 10% of the edge or when every RGB channel is within 5 of the sampled color.
+For these two supported foreground layouts, the generator updates only the existing `#RRGGBB` value of `ic_launcher_background` in `values/colors.xml` when the launcher references that color and the foreground PNG exists.
+
+Auto mode runs by default. It samples a narrow band around the square logo before padding, giving the corners more weight. If at least 75% of that band is transparent, it uses the visible mark's dominant color and chooses a light or dark version for contrast. It keeps the project color when there is no clear dominant color or when all RGB channels are within 5 of the current value.
 
 ```bash
+# Choose the background automatically
+cocos-icon-gen --android logo.png ./game
+
+# Optional overrides
 cocos-icon-gen --android --android-background '#007BFF' logo.png ./game
 cocos-icon-gen --android --android-background keep logo.png ./game
 ```
